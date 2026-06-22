@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import CartPage from './CartPage';
 import { CartContext, CartItem } from '../context/CartContext';
@@ -71,5 +71,49 @@ describe('CartPage', () => {
         expect(screen.getByText('Price: $49.99')).toBeInTheDocument();
         expect(screen.getByText('Quantity: 2')).toBeInTheDocument();
         expect(screen.getByText('Quantity: 1')).toBeInTheDocument();
+    });
+
+    it('shows an empty message and no checkout button when the cart is empty', () => {
+        renderWithCartContext({ ...mockCartContext, cartItems: [] });
+
+        expect(screen.getByText('Your cart is empty.')).toBeInTheDocument();
+        expect(screen.queryByText('Checkout')).not.toBeInTheDocument();
+    });
+
+    it('opens the checkout modal when Checkout is clicked', () => {
+        renderWithCartContext();
+
+        expect(screen.queryByTestId('checkout-modal')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByText('Checkout'));
+        expect(screen.getByTestId('checkout-modal')).toBeInTheDocument();
+    });
+
+    it('closes the checkout modal when cancelled', () => {
+        renderWithCartContext();
+
+        fireEvent.click(screen.getByText('Checkout'));
+        fireEvent.click(screen.getByTestId('cancel-checkout'));
+        expect(screen.queryByTestId('checkout-modal')).not.toBeInTheDocument();
+    });
+
+    it('clears the cart and shows the confirmation view after confirming checkout', () => {
+        const clearCart = vi.fn();
+        renderWithCartContext({ ...mockCartContext, clearCart });
+
+        fireEvent.click(screen.getByText('Checkout'));
+        fireEvent.click(screen.getByTestId('confirm-checkout'));
+
+        expect(clearCart).toHaveBeenCalledTimes(1);
+        expect(screen.getByText('Your order has been processed!')).toBeInTheDocument();
+        expect(screen.getByText('Test Product 1')).toBeInTheDocument();
+        expect(screen.getByText('Test Product 2')).toBeInTheDocument();
+    });
+
+    it('throws when rendered without a CartContext provider', () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+        expect(() => render(<CartPage />)).toThrow(
+            'CartContext must be used within a CartProvider'
+        );
+        consoleError.mockRestore();
     });
 });
